@@ -12,8 +12,13 @@ on:
         required: false
         default: ''
         type: string
+      runtime_variants:
+        description: 'Space-separated dx-runtime variants to release: rt, rt-app, rt-stream, rt-app-stream. Blank = rt, which is also all a tag push releases.'
+        required: false
+        default: ''
+        type: string
       update_moving_tags:
-        description: 'Also move the floating tags (latest, rt, rt-app, rt-stream, rt-app-stream). Off by default for manual runs because source_ref can build any branch; tag pushes always move them.'
+        description: 'Also move the floating tags of what this run releases (latest, and for dx-runtime the variant names such as rt). Off by default for manual runs because source_ref can build any branch; tag pushes always move them.'
         required: false
         default: false
         type: boolean
@@ -43,7 +48,10 @@ env:
   RUNNER_AMD64: ubuntu-24.04
   RUNNER_ARM64: ubuntu-24.04-arm
   UBUNTU_VERSION: '24.04'
-  RUNTIME_VARIANTS: 'rt rt-app rt-stream rt-app-stream'
+  # Only the rt variant is released by default. `inputs` is null on a tag push, so a tag
+  # push always releases rt alone; the other variants need a manual run that names them.
+  # The `prepare` job validates the value before anything word-splits it.
+  RUNTIME_VARIANTS: ${{ inputs.runtime_variants || 'rt' }}
 
 jobs:
   # Resolve versions and the job matrix exactly once, so the build and merge jobs
@@ -162,6 +170,21 @@ jobs:
             esac
           done
 
+          # Same for the variants: the gate, build and merge steps all loop over this
+          # value, so an unknown name must stop here rather than fail a build 20 minutes
+          # in, and an empty list would go green having released nothing.
+          set -- $RUNTIME_VARIANTS
+          if [ $# -eq 0 ]; then
+            echo "::error::runtime_variants is empty. Leave the input blank for rt, or name rt, rt-app, rt-stream and/or rt-app-stream."
+            exit 1
+          fi
+          for v in "$@"; do
+            case "$v" in
+              rt|rt-app|rt-stream|rt-app-stream) ;;
+              *) echo "::error::unknown runtime variant '$v'. Expected rt, rt-app, rt-stream and/or rt-app-stream, separated by spaces."; exit 1 ;;
+            esac
+          done
+
           {
             echo "registry=$registry"
             echo "candidates=$components"
@@ -185,7 +208,7 @@ jobs:
           echo "source ref:  $SOURCE_REF"
           echo "source sha:  $SOURCE_SHA"
           echo "registry:    $REGISTRY"
-          echo "dx-runtime:  $RUNTIME_VERSION"
+          echo "dx-runtime:  $RUNTIME_VERSION (variants: $RUNTIME_VARIANTS)"
           echo "dx-compiler: $COMPILER_VERSION"
           echo "dx-modelzoo: $MODELZOO_VERSION"
           echo "candidates:  $CANDIDATES (the gate may drop already-published ones)"
@@ -245,28 +268,51 @@ jobs:
               compiler) v="$COMPILER_VERSION" ;;
               modelzoo) v="$MODELZOO_VERSION" ;;
             esac
-            ref="$REGISTRY/dx-$c:$v"
+            # Probe the tags this run would write. dx-runtime has one per variant, and its
+            # bare version tag exists only once rt-app-stream is released -- probing that
+            # alone would report an rt-only release as unpublished forever.
+            refs="$REGISTRY/dx-$c:$v"
+            if [ "$c" = runtime ]; then
+              refs=""
+              for variant in $RUNTIME_VARIANTS; do
+                refs="$refs $REGISTRY/dx-runtime:$v-$variant"
+              done
+            fi
 
-            if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
-              if [ "$EXPLICIT" = true ]; then
-                echo "::error::$ref is already published. Bump the version, drop dx-$c from the components input, or re-run with allow_overwrite=true to republish."
-                rc=1
-              else
-                echo "  $ref already published -- skipping dx-$c"
+            published=""
+            probe_failed=false
+            for ref in $refs; do
+              if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
+                published="${published:+$published }$ref"
+                continue
               fi
+              case "$out" in
+                *"not found"* | *"NAME_UNKNOWN"* | *"MANIFEST_UNKNOWN"* | *"does not exist"*)
+                  echo "  $ref: not published"
+                  ;;
+                *)
+                  echo "::error::GHCR probe for $ref failed for a reason other than not-found: $out"
+                  probe_failed=true
+                  ;;
+              esac
+            done
+            if [ "$probe_failed" = true ]; then
+              rc=1
               continue
             fi
 
-            case "$out" in
-              *"not found"* | *"NAME_UNKNOWN"* | *"MANIFEST_UNKNOWN"* | *"does not exist"*)
-                echo "  $ref: not published"
-                kept="${kept:+$kept,}$c"
-                ;;
-              *)
-                echo "::error::GHCR probe for $ref failed for a reason other than not-found: $out"
+            # One published tag is enough to hold the component back: releasing the rest
+            # would overwrite it.
+            if [ -n "$published" ]; then
+              if [ "$EXPLICIT" = true ]; then
+                echo "::error::already published: $published. Bump the version, drop dx-$c from the components input, or re-run with allow_overwrite=true to republish."
                 rc=1
-                ;;
-            esac
+              else
+                echo "  already published: $published -- skipping dx-$c"
+              fi
+              continue
+            fi
+            kept="${kept:+$kept,}$c"
           done
           [ "$rc" -eq 0 ] || exit 1
 
