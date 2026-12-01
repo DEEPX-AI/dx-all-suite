@@ -2,6 +2,19 @@
   "schema": 1,
   "releases": [
     {
+      "suite": "v2.5.1",
+      "date": "2026-11-27",
+      "dx-compiler": "v2.5.1",
+      "dx-runtime": "v2.5.1",
+      "dx-modelzoo": "v1.0.1",
+      "dxcom": "v2.5.1",
+      "dx-fw": "v2.8.1",
+      "npu-driver": "v2.7.1",
+      "dx-rt": "v3.5.1",
+      "dx-stream": "v3.2.1",
+      "dx-app": "v3.3.1"
+    },
+    {
       "suite": "v2.5.0",
       "date": "2026-10-23",
       "dx-compiler": "v2.5.0",

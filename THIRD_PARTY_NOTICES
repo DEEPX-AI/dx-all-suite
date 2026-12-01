@@ -1,0 +1,98 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION - DX-AllSuite
+==========================================================
+
+DX-AllSuite is licensed under the DEEPX license in LICENSE. The submodules
+(dx-runtime, dx-compiler, dx-modelzoo, dx-k8s-device-plugin) carry their own
+LICENSE and third-party notices; dx-k8s-device-plugin is licensed under the
+Apache License 2.0. This file covers third-party material vendored directly in
+this repository (dx-ai-studio, dx-benchmark, dx-agent-dev-showcase, ...).
+
+1. JavaScript libraries (vendored, minified)
+-------------------------------------------
+  dx-ai-studio/shared/static/vendor/mermaid.min.js
+      Mermaid 11.12.3 - MIT License
+      Copyright (c) 2014 - 2022 Knut Sveidqvist
+      https://github.com/mermaid-js/mermaid
+      The bundle also includes Mermaid's runtime dependencies (d3 [ISC],
+      DOMPurify [Apache-2.0 OR MPL-2.0, used under Apache-2.0], KaTeX [MIT],
+      cytoscape [MIT], lodash-es [MIT] and others; MIT, ISC, BSD-3-Clause,
+      Apache-2.0 and Unlicense only). The full package list with the license
+      text of each is in
+      dx-ai-studio/shared/static/vendor/mermaid.min.js.LICENSE.txt.
+
+  dx-ai-studio/dx_compiler/static/js/dagre.min.js
+      dagre 1.1.5 (@dagrejs/dagre) - MIT License
+      Copyright (c) 2012-2014 Chris Pettitt
+      https://github.com/dagrejs/dagre
+      Bundles graphlib 2.2.4 (@dagrejs/graphlib), Copyright (c) 2014 Chris
+      Pettitt, under the BSD 3-Clause notice kept in the file. Both license
+      notices are retained in full inside dagre.min.js.
+
+  NOTE: dx-ai-studio/*/static/**/chart.umd.min.js is "MiniChart", a DEEPX
+  implementation with a Chart.js-compatible API. It does not contain Chart.js
+  code; no third-party notice is required.
+
+MIT License text (applies to the MIT components above):
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+  THE SOFTWARE.
+
+2. Fonts (SIL Open Font License 1.1)
+------------------------------------
+  dx-ai-studio/shared/static/fonts/, dx-ai-studio/launcher/static/fonts/
+      Inter, Noto Sans / Noto Sans Mono, Noto Sans SC / TC, Pretendard,
+      Pretendard JP, JetBrains Mono - OFL-1.1.
+      The license text and copyright of each font is in LICENSE-<Font>.txt in
+      the same directory. The fonts may be bundled and redistributed with
+      software but must not be sold by themselves.
+
+3. Showcase projects
+--------------------
+  dx-agent-dev-showcase/rapiddoc-pdf2md/
+      Derived from RapidAI RapidDoc - Apache License 2.0
+      https://github.com/RapidAI/RapidDoc
+      (see dx-agent-dev-showcase/rapiddoc-pdf2md/LICENSE).
+      RapidDoc is itself derived from OpenDataLab MinerU
+      (https://github.com/opendatalab/MinerU); the files taken from it carry
+      "Copyright (c) Opendatalab. All rights reserved." A few files derive
+      from PaddlePaddle (Copyright (c) PaddlePaddle Authors, Apache-2.0).
+
+  dx-agent-dev-showcase/rapiddoc-pdf2md/rapid_doc/resources/fasttext-langdetect/lid.176.ftz
+      fastText language identification model - Copyright (c) Facebook, Inc.
+      Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0)
+      https://fasttext.cc/docs/en/language-identification.html
+      https://creativecommons.org/licenses/by-sa/3.0/
+      Distributed unmodified.
+
+  dx-agent-dev-showcase/ultralytics-*/
+      These showcases install the Ultralytics Python package (pip), which is
+      licensed under AGPL-3.0. The package itself is not redistributed here;
+      the AGPL-3.0 applies to whoever uses or distributes it (see
+      dx-agent-dev-showcase/README.md).
+
+4. Model weights
+----------------
+  dx-agent-dev-showcase/ultralytics-retrain-eval-deepx-export-*/
+      These directories contain Ultralytics YOLO model files: the pretrained
+      yolo26n weights (yolo26n.pt) and models fine-tuned or converted from
+      them (*.pt, *.onnx, *.dxnn). Ultralytics publishes its YOLO models and
+      weights under AGPL-3.0, with an Enterprise License as the alternative
+      for other uses. https://www.ultralytics.com/license
+
+  Models downloaded by scripts in this repository follow the original license
+  of each model. See dx-modelzoo/MODEL_LICENSES.md and dx_app MODELS.md.
