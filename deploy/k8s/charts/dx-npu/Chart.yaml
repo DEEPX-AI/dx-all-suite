@@ -2,8 +2,8 @@ apiVersion: v2
 name: dx-npu
 description: DEEPX DX-M1 NPU enablement for Kubernetes — device plugin + NFD labeling
 type: application
-version: 0.2.0
-appVersion: "0.1.0"
+version: 0.2.1
+appVersion: "0.1.1"
 home: https://github.com/DEEPX-AI/dx-all-suite
 sources:
   - https://github.com/DEEPX-AI/dx-k8s-device-plugin

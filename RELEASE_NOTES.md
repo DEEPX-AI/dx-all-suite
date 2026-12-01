@@ -1,3 +1,32 @@
+## DX-AllSuite v2.5.1 / 2026-11-27
+
+- DX-Compiler: v2.5.1
+    - DX-COM: v2.5.1
+- DX-Runtime: v2.5.1
+    - DX_FW: v2.8.1
+    - NPU Driver: v2.7.1
+    - DX-RT: v3.5.1
+    - DX-STREAM: v3.2.1
+    - DX-APP: v3.3.1
+- DX-ModelZoo: v1.0.1
+- DX-K8s-Device-Plugin: v0.1.0
+
+---
+
+Here are the **DX-AllSuite v2.5.1** Release Notes.
+
+### What's New?
+
+TBD
+
+---
+
+### Key Updates
+
+TBD
+
+---
+
 ## DX-AllSuite v2.5.0 / 2026-10-23
 
 - DX-Compiler: v2.5.0
@@ -33,14 +62,16 @@ It also retires **Ubuntu 18.04** and **DX-TRON** — please read the notice belo
 
 | Image | Tags | Platforms |
 |---|---|---|
-| `ghcr.io/deepx-ai/dx-runtime` | `rt`, `rt-app`, `rt-stream`, `rt-app-stream`, `latest` (+ immutable `v<ver>-…`) | `linux/amd64`, `linux/arm64` |
+| `ghcr.io/deepx-ai/dx-runtime` | `latest`, `rt` (+ immutable `v<ver>`, `v<ver>-rt`) | `linux/amd64`, `linux/arm64` |
 | `ghcr.io/deepx-ai/dx-compiler` | `latest` (+ immutable `v<ver>`) | `linux/amd64` |
 | `ghcr.io/deepx-ai/dx-modelzoo` | `latest` (+ immutable `v<mz-ver>`) | `linux/amd64` |
 
 ```bash
-docker pull ghcr.io/deepx-ai/dx-runtime:rt-app-stream
+docker pull ghcr.io/deepx-ai/dx-runtime:rt
 docker pull ghcr.io/deepx-ai/dx-compiler:latest
 ```
+
+> **Update:** `dx-runtime` is published to GHCR as the `rt` variant only (DX-RT alone). The `rt-app`, `rt-stream` and `rt-app-stream` tags first published with this release are no longer available; build those variants locally with `./docker_build.sh --target=dx-runtime --variant=<variant>`. From v2.5.1 on, `latest` and `v<ver>` are the `rt` image.
 
 **Learn more** — see [`docker/README.md`](docker/README.md).
 

@@ -74,6 +74,12 @@ Guides 3 stretches with an animated coach avatar that demonstrates each target p
 
 ## Ultralytics ecosystem integration
 
+> **License note** — These showcases install the `ultralytics` Python package, which is licensed under
+> **AGPL-3.0**. The package is not redistributed in this repository; the AGPL-3.0 obligations apply to whoever uses,
+> modifies or distributes it, or an app built on it. The YOLO model files checked in with the retrain showcases
+> (`*.pt`, `*.onnx`, `*.dxnn`) come from Ultralytics weights, which Ultralytics also publishes under AGPL-3.0.
+> For commercial use, check Ultralytics' licensing options. See [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES).
+
 **Take any Ultralytics YOLO to the DEEPX NPU in one command — or retrain it for your domain — all in natural language.** `format=deepx` export + 4-way eval (base/retrained × fp32-GPU / INT8-NPU); INT8 ≈ fp32, and the domain model runs faster on the NPU.
 
 | Showcase | Kind | Highlight |

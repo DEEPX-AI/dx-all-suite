@@ -223,7 +223,8 @@ docker run --rm -it --privileged --ipc=host --pid=host --network=host -v /dev:/d
 ```
 
 `--privileged` and `-v /dev:/dev` give the container access to the NPU device.
-Images: `dx-runtime` (variants `rt`, `rt-app`, `rt-stream`, `rt-app-stream`; amd64 and arm64), `dx-compiler` and `dx-modelzoo` (amd64).
+Images: `dx-runtime` (the `rt` variant, DX-RT only; amd64 and arm64), `dx-compiler` and `dx-modelzoo` (amd64).
+The `dx-runtime` variants with DX-APP and DX-STREAM (`rt-app`, `rt-stream`, `rt-app-stream`) are built locally with `docker_build.sh`.
 Tags and device passthrough options → [Docker Guide](./docker/README.md)
 
 On Kubernetes, the device plugin exposes DX-M1 NPUs as the resource `deepx.ai/dx-m1`, so a pod requests one like CPU or memory: `resources.limits: {deepx.ai/dx-m1: 1}`.
