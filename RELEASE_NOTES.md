@@ -9,7 +9,7 @@
     - DX-STREAM: v3.2.1
     - DX-APP: v3.3.1
 - DX-ModelZoo: v1.0.1
-- DX-K8s-Device-Plugin: v0.1.0
+- DX-K8s-Device-Plugin: v0.1.1
 
 ---
 
@@ -17,13 +17,122 @@ Here are the **DX-AllSuite v2.5.1** Release Notes.
 
 ### What's New?
 
-TBD
+This maintenance release focuses on **open-source license compliance and reliability**. Packages now include license and third-party notices, while DX-ModelZoo documents model, weights, and dataset terms. The device recovers after firmware updates or CPU resets without a power cycle; DX-RT reduces kernel CPU usage in library mode; and DX-COM fixes accuracy regressions in CLIP-family models and adds a `pre_optimize` keyword argument. Some model names, sample files, environment variables, and output formats changed — please review the migration notice below before upgrading.
+
+> **Important notice: GHCR publishes `dx-runtime` as the `rt` variant only**
+>
+> - **`ghcr.io/deepx-ai/dx-runtime` now contains DX-RT only** (the `rt` variant). `latest` and `v<ver>` point at this image, the same one as `rt` and `v<ver>-rt`. In v2.5.0 they pointed at the `rt-app-stream` image, which also contained DX-APP and DX-STREAM.
+> - **The `rt-app`, `rt-stream` and `rt-app-stream` variants are no longer published**, and their v2.5.0 tags are no longer available. Build them locally with `./docker_build.sh --target=dx-runtime --variant=<variant>` — see [`docker/README.md`](docker/README.md).
+
+> **Important notice: Action required before upgrading**
+>
+> - **NPU Driver source builds**: The Xilinx XDMA PCIe module (`pci_xilinx`) was removed. `PCIE=xilinx` and `module_insert.sh -m xilinx` are no longer supported; use `deepx`.
+> - **DX-RT**: `DXRT_FORCE_DEVICE_ID` is no longer read. Exception messages and the `dxrun` latency report changed format; update any scripts that parse them.
+> - **DX-COM**: Combining `pre_optimize` and `ppu` through a keyword argument now raises `ConfigInputError`.
+> - **DX-ModelZoo**: Seven models were renamed and the old names no longer work. The commercial-use terms of some models changed; check `MODEL_LICENSES.md` before commercial use.
+> - **DX-APP**: Sample images were replaced, and `download_models.py` now asks for a y/n license acknowledgement on a terminal.
+>
+> See the **Migration Guide** below for what to change.
+
+#### New: Open-source license compliance
+
+**DX-AllSuite packages now state their own license, the licenses of the open-source components they contain, and the licenses of the models and samples they use.**
+
+**Highlights**
+- **NPU Driver relicensed to GPL-2.0-only** — the ioctl headers (`dxrt_drv.h`, `dx_message.h`) are `GPL-2.0-only WITH Linux-syscall-note`, so userspace programs that use them are not derivative works of the driver. The DKMS package ships `COPYING` and `/usr/share/doc/dxrt-driver-dkms/copyright`.
+- **Third-party notices in the packages** — `THIRD_PARTY_NOTICES` in the `dx-com` wheel (under `dx_com-2.5.1.dist-info`; `pip show -f dx-com` prints its location), DX-STREAM, and DX-APP; `NOTICE.md` in the `libdxrt-bin` package (with the bundled ONNX Runtime `LICENSE` / `ThirdPartyNotices.txt`), the `dx_engine` wheel, and DX-RT source builds.
+- **Model licenses traced to the weights** — DX-ModelZoo adds `MODEL_LICENSES.md` with the original license of every model, its evaluation dataset, and the dataset terms (non-commercial models listed first); every model YAML now states both the code license (`model`) and the weights license (`weights`), and built-in dataset classes report their terms through `LICENSE` and `LICENSE_URL`. DX-APP labels models by the upstream license of the weights and adds a License column to `MODELS.md`.
+- **Redistributable samples** — DX-COM examples now download YOLOX-s (`YOLOXS-1`, Apache-2.0) and RFB-320 (`ulfgfd-RFB-320-1`, MIT) and calibrate on 100 COCO 2017 validation images (CC BY 2.0, credited in `CREDITS.csv`); DX-APP replaced sample images that cannot be redistributed.
+
+**Learn more** — see `MODEL_LICENSES.md` (DX-ModelZoo), `MODELS.md` (DX-APP), and `example/SAMPLE_LICENSES.md` (DX-COM).
+
+#### New: Reliable recovery after a firmware update or reset
+
+DX_FW v2.8.1 and NPU Driver v2.7.1 fix the device sometimes not coming back after a firmware update or CPU reset, which left it hung until a power cycle.
+
+**Highlights**
+- **Longer FW ready wait** — the driver waits up to 30 s (was 5 s) for the FW to come back, and a FW that returns later becomes ready again without reloading the driver (`fw_reboot_ready_timeout_ms`, `late_ready_window_ms`).
+- **Verified firmware update** — `dxcli -u` waits for the updated firmware to answer instead of a fixed 4 s and fails on a version mismatch or no answer; `dxcli` no longer reports "came back with firmware 0.0.0" after a successful update. RMAP uploads are verified by read-back and retried up to 3 times.
+- **FW RMAP recovery** — recovery requests are answered in service mode, `dxrtd` no longer terminates on FW CPU/DONE recovery events, and library mode restores the RMAP of all loaded models.
+
+#### New: CLIP-family accuracy fix and `pre_optimize` keyword in DX-COM
+
+**Highlights**
+- **CLIP-family model accuracy** — fixed a large accuracy drop after compilation in some CLIP-family models (e.g. CLIP ResNet-50 text encoder (OpenAI), CLIP ViT-B/16 (MetaCLIP)), where a few extremely large activations set the INT8 range of a whole tensor. No configuration change is needed. DX-ModelZoo also switched the c-lite, q-lite, and q-pro profiles of `clip-text_resnet50_77x512_openai` and `clip-img_vit-b16-quickgelu_224x224_metaclip-fullcc` to IQR calibration.
+- **Latency trade-off on other ViT models** — the same restructuring also applies to other ViT-based models (e.g. ViT-Tiny/16, ViT-Base/16, DEIMv2 DINOv3-S, Depth-Anything-V2), with no measured accuracy gain and a possible NPU latency increase (about +0.8% per restructured MLP on ViT-B, +2.3% on ViT-L/14, +8.5% on Depth-Anything-V2 ViT-L).
+- **`pre_optimize` keyword argument** — `dx_com.compile()` accepts Pre-Optimize passes directly, so a JSON `pre_optimize` block is no longer required. It takes a list of single-key `{pass_name: config}` dicts or a `{pass_name: config}` dict; when both the argument and a JSON `pre_optimize` block are given, the argument is used.
+
+**Learn more** — see the [Pre-Optimize API](https://developer.deepx.ai/tech-docs/DXNN-SDK/DX-COM/02_09_Pre_Optimize_API/) and [Execution of DX-COM](https://developer.deepx.ai/tech-docs/DXNN-SDK/DX-COM/02_06_Execution_of_DX-COM/).
 
 ---
 
 ### Key Updates
 
-TBD
+**Performance & Efficiency**
+
+- **Lower kernel CPU usage**: User buffers are registered with the driver once per buffer instead of being pinned and DMA-mapped/unmapped on every inference. Applies to library mode (`USE_SERVICE=OFF` source builds) only, not to the Debian package (service mode); requires `dxrt-driver-dkms` 2.7.0 or later (DX-RT).
+- **FW doorbell queue**: Inference requests use a FW doorbell queue when the FW supports it, keeping the lock handshake for older FW (`queue_proto` module parameter; sysfs `queue/protocol`, `queue/fw_v1_host`) (NPU Driver).
+- **No latency spikes on Windows hybrid CPUs**: `dxrtd` opts out of power throttling (EcoQoS), removing 10–30 ms latency spikes (DX-RT).
+- **NFH acceleration on Windows x64**: SSE2 NFH acceleration via `Configuration::ITEM::NFH_ACCELERATION` and `dxrun --accel-nfh` (off by default) (DX-RT).
+
+**New Features & Tools**
+
+- **DX-RUNTIME (installer)**: `README.md` rewritten with a component overview, system requirements, and a Quick Start; `install.sh` links to the DEEPX Tech Docs installation guide on unsupported OS and architecture.
+- **DX-Compiler**: The *Pre-Optimize API* and *Common Use Cases* pages now state what DX-COM does for each combination of `ppu` and `pre_optimize`, and the advanced `compile()` parameters are described under *Optional Parameters*.
+- **DX-RT**: LPDDR4/LPDDR5 status reporting from JEDEC MR4, including low/high temperature limit exceeded states.
+- **DX-RT**: ONNX Runtime downloads fall back to the DEEPX mirror (`DEEPX-AI/onnxruntime`) and are sha256-verified before extraction. `install.sh` records the download source (`util/.onnx_source_<arch>`) and lists offline install steps on failure.
+- **DX-RT**: `dxrun -s` honors `--loops` / `--time` and reports per-request averages once.
+- **DX-RT**: Clearer diagnostics — the driver version error shows the current/required versions and where to get `dxrt-driver-dkms`; `SanityCheck.sh` runs without `sudo`; `scripts/check_rmap_recovery.sh` checks FW RMAP recovery results from the `dxrtd` journal and FW UART log; the `README.md` Quick Start shows the expected `dxcli -s` output and troubleshooting tips.
+- **DX-STREAM**: The RTSP example runs with user-provided RTSP URLs (`--rtsp-url`).
+
+**Stability & Fixes**
+
+- **Firmware & Driver**:
+    - Fixed `boot_env` being rewritten on every boot, and the fan control logic on single-die (COB) boards (DX_FW).
+    - The DKMS package no longer includes local build artifacts, sanity test logs, or the prebuilt `pcie_test` binary (NPU Driver).
+- **Runtime Reliability**:
+    - Fixed `dxrtd` releasing task memory while a DMA was still in flight (another client could overwrite it), not reclaiming the NPU memory of a process killed during model loading, and a memfd/memory leak on each `InferenceEngine` release in service mode (DX-RT).
+    - Fixed tasks being registered on the wrong device in multi-NPU setups; `dxrtd` now notifies only the clients that use a faulted NPU (DX-RT).
+    - Fixed the output decode of `CHANNEL_LAST_TO_FIRST` tensors with batch > 1 and channel > 1, and a DX-M1 M.2 module with LPDDR4X being shown as M1M instead of M1 (DX-RT).
+    - Fixed Windows `dxrt_cxx_api.h` compile errors (macro collisions, `UNICODE` builds), possible heap corruption depending on the `<windows.h>` include order, and `dxrtd` service install/exit issues (DX-RT).
+    - Fixed `install.sh` extracting a partial ONNX Runtime archive; it now retries from the DEEPX mirror (DX-RT).
+- **DX-ModelZoo**:
+    - Fixed `dxmz compile` failing on pre-optimized models; their YAMLs now use the `compile.pre_optimize` key instead of `pre_optimize_config`.
+    - Corrected model YAML metadata, input shapes, and naming; registered RT-DETR postprocessing and improved postprocessing error messages.
+    - Corrected the dataset terms shown in dataset setup messages (BSDS, BDD100K, COCO, HPatches, Hand Keypoints).
+
+**Deprecations & Removals**
+
+- **NPU Driver**: The Xilinx XDMA PCIe module (`pci_xilinx`) was removed; only `deepx` is supported.
+- **DX-RT**: The `DXRT_FORCE_DEVICE_ID` environment variable was removed.
+- **DX-RT**: NPU Processing Time and E2E Response Time were removed from the `dxrun` latency report, replaced by NPU Latency and Host Latency.
+- **DX-APP**: `docs/` and `tests/` were removed from the release package; the manuals are now on the DEEPX Tech Docs site.
+
+---
+
+### Known Issues
+
+- **PReLU Degradation**: Significant FPS degradation is still observed in models using PReLU as an activation function. Use `LeakyRelu` or `Relu` where possible until this is resolved in a future release.
+- **`ppu` and `pre_optimize` in one config file**: DX-COM does not reject a config file that contains both a `ppu` block and a `pre_optimize` block; it compiles with `ppu` and silently ignores `pre_optimize`, or fails later with an unrelated error. Use only one of the two. (Combining them through a keyword argument raises `ConfigInputError`; see the Migration Guide.)
+
+---
+
+### Migration Guide
+
+- **NPU Driver source build users**: Replace `PCIE=xilinx` and `module_insert.sh -m xilinx` with `deepx`.
+- **DX-COM Python users**: Combining `pre_optimize` and `ppu` through a keyword argument (`pre_optimize` with `ppu_config` or a JSON `ppu` block, or `ppu_config` with a JSON `pre_optimize` block) now raises `ConfigInputError`. Supply only one of the two. See [Combining with `ppu`](https://developer.deepx.ai/tech-docs/DXNN-SDK/DX-COM/02_09_Pre_Optimize_API/#combining-with-ppu). After recompiling ViT-based models, check their NPU latency.
+- **DX-COM example users**: The example scripts now download `YOLOXS-1` and `ulfgfd-RFB-320-1` instead of `YOLOV5S-1` and `YOLOV5S_Face-1`, and use 100 COCO 2017 validation images for calibration.
+- **DX-RT users**:
+    - Select devices with `InferenceOption::devices` or `dxrun -d` instead of `DXRT_FORCE_DEVICE_ID`.
+    - Exception messages now print the type, message, and `(file:line:function)` on separate lines instead of `{"message":file:line:function}`. Update scripts that parse them.
+    - The `dxrun` latency report now shows NPU Latency and Host Latency instead of NPU Processing Time and E2E Response Time. Update scripts that parse it.
+- **DX-ModelZoo users**:
+    - Update scripts that use the old model names: `nanodet_224x224` → `nanodet-repvgg-a0_416x416`, `nanodet-plus-1.5x_224x224` → `nanodet-plus-1.5x_416x416`, `nanodet-repvgg-a_224x224` → `nanodet-repvgg-a1_640x640`, `nanodet-repvgg-a12_224x224` → `nanodet-repvgg-a12_640x640`, `yolov5-m6_640x640` → `yolov5-m_640x640_v6.1`, `dark-hrnet-w32_256x192` → `dark-hrnet-w32_192x256`, `pp-liteseg-stdc1-camvid-10k_960x720` → `pp-liteseg-stdc1-camvid-10k_720x960`.
+    - In `dxmz eval --save` results, `license` is now an object `{"model", "weights", "dataset"}` instead of a string. In a custom model YAML, `license` may be a single string (used as both the code and weights license) or use the `model` / `weights` keys; any other key is rejected.
+    - Commercial-use terms changed: `regnet-y16gf_384x384`, `regnet-y32gf_384x384`, and `vit-l-p16_512x512_swag` are now **non-commercial** (Meta SWAG weights, CC-BY-NC-4.0), while `centerpose-fpn_regnet-x1.6gf_512x512`, `centerpose_regnet-x800mf_640x640`, `centerpose_repvgg-a0_416x416`, and `retinaface_mobilenet-0.25_640x640` are no longer non-commercial (MIT). Check `MODEL_LICENSES.md` before commercial use.
+- **DX-APP users**: Update scripts that use the old sample paths: `sample/ILSVRC2012` → `sample/coco`, `sample_parking.jpg` → `sample_road.jpg`, `sample_baggage_cart_airport.jpg` → `sample_suitcase.jpg`. `download_models.py` asks for a y/n license acknowledgement when run on a terminal.
+
+For detailed updated items, refer to **each environment & module's Release Notes**.
 
 ---
 
