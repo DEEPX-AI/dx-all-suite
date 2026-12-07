@@ -1,6 +1,6 @@
 # Squat Fitness Mini-Game — built by dx-agent-dev
 
-> **Generated end-to-end by [dx-agent-dev](../../docs/source/00_Agent_Driven_Development.md)
+> **Generated end-to-end by [dx-agent-dev](https://developer.deepx.ai/tech-docs/DX-AllSuite/Agent_Driven_Development/)
 > from a single natural-language prompt** — no hand-written code. The folder is
 > **self-contained & portable**: it vendors the framework into `./common`, so it runs
 > even when copied outside dx-all-suite (any machine with the DEEPX runtime).
@@ -8,8 +8,8 @@
 <div align="center">
 <table>
 <tr>
-<td align="center"><img src="../../docs/source/img/dx-agent-dev-squat-build.gif" width="470"><br><sub><b>dx-agent-dev building this app (timelapse)</b></sub></td>
-<td align="center"><img src="../../docs/source/img/dx-agent-dev-squat-gameplay.gif" width="188"><br><sub><b>The generated app running on the DX-M1 NPU</b></sub></td>
+<td align="center"><img src="../../img/dx-agent-dev-squat-build.gif" width="470"><br><sub><b>dx-agent-dev building this app (timelapse)</b></sub></td>
+<td align="center"><img src="../../img/dx-agent-dev-squat-gameplay.gif" width="188"><br><sub><b>The generated app running on the DX-M1 NPU</b></sub></td>
 </tr>
 </table>
 </div>

@@ -4,7 +4,7 @@ Prebuilt DEEPX All Suite images, published to GitHub Container Registry by
 [`.github/workflows/ghcr-release.yml`](../.github/workflows/ghcr-release.yml).
 Pull one instead of building the suite yourself.
 
-All images are based on **Ubuntu 24.04**.
+Published images are based on **Ubuntu 24.04**. To build locally, `--ubuntu_version` accepts 20.04, 22.04, 24.04 and 26.04 (see [Build locally instead](#build-locally-instead)).
 
 > Commands below target the upstream **DEEPX-AI** organization. The registry path is
 > written `deepx-ai` in lowercase because GHCR rejects uppercase repository names
@@ -16,7 +16,7 @@ All images are based on **Ubuntu 24.04**.
 
 | Image | Immutable tags | Moving tags | Platforms |
 |---|---|---|---|
-| `ghcr.io/deepx-ai/dx-runtime` | `v<ver>-rt`, `v<ver>-rt-app`, `v<ver>-rt-stream`, `v<ver>-rt-app-stream`, `v<ver>` | `rt`, `rt-app`, `rt-stream`, `rt-app-stream`, `latest` | `linux/amd64`, `linux/arm64` |
+| `ghcr.io/deepx-ai/dx-runtime` | `v<ver>`, `v<ver>-rt` | `latest`, `rt` | `linux/amd64`, `linux/arm64` |
 | `ghcr.io/deepx-ai/dx-compiler` | `v<ver>` | `latest` | `linux/amd64` **only** |
 | `ghcr.io/deepx-ai/dx-modelzoo` | `v<mz-ver>` | `latest` | `linux/amd64` **only** |
 
@@ -25,36 +25,44 @@ The three components version independently, so their tags do not match each othe
 `v<ver>` below stands for whichever release you are pulling — the GHCR package page
 lists the tags that actually exist.
 
-On `dx-runtime`, the bare `v<ver>` and `latest` tags both point at the **`rt-app-stream`**
-(full) variant — but they are not equivalent: `v<ver>` names one release and therefore never
-moves, while `latest` is repointed at the newest release every time one is published.
+`dx-runtime` is published as the **`rt`** variant only (the DX-RT runtime core), so its two
+moving tags name the same image, and so do its two immutable tags: `latest` is `rt`, and
+`v<ver>` is `v<ver>-rt`. The `rt-app`, `rt-stream` and `rt-app-stream` variants are not
+published; build them locally (see [Build locally instead](#build-locally-instead)).
+
+This changed after v2.5.0. That release also published the `rt-app`, `rt-stream` and
+`rt-app-stream` tags, which are no longer available, and its `latest` and `v2.5.0` tags
+pointed at the `rt-app-stream` image. From v2.5.1 on, `latest` and `v<ver>` are the `rt`
+image.
 
 You will also see per-architecture tags in the GHCR tag list (`v<ver>-rt-amd64`,
-`v<ver>-rt-app-arm64`, `v<mz-ver>-amd64`, …). These are build intermediates that the release
+`v<ver>-rt-arm64`, `v<mz-ver>-amd64`, …). These are build intermediates that the release
 workflow pushes before merging them into the multi-arch manifests above, and nothing deletes
 them afterwards. **They are not supported tags — ignore them** and use the manifest tags from
 the table, which resolve to the right architecture on their own.
 
 ### Tag policy
 
-- **Immutable** (`v<ver>-rt-app`, `v<ver>`, `v<mz-ver>`, …) — every tag carrying a version
-  number is pinned to that release and is never republished. **Use these in production and in
-  CI**, so a new release cannot change what your deployment runs.
-- **Moving** (`latest`, `rt`, `rt-app`, `rt-stream`, `rt-app-stream`) — repointed to the
+- **Immutable** (`v<ver>` for `dx-runtime` and `dx-compiler`, `v<mz-ver>` for `dx-modelzoo`,
+  plus `v<ver>-rt` for `dx-runtime`) — every tag carrying a version number is pinned to that
+  release and is never republished. **Use these in production and in CI**, so a new release
+  cannot change what your deployment runs.
+- **Moving** (`latest` for all three images, plus `rt` for `dx-runtime`) — repointed to the
   newest release on every release run. Convenient for trying things out; do not pin a
   deployment to them.
 
 ## Which `dx-runtime` variant?
 
-`dx-runtime` ships four variants, built as separate stages of
-[`Dockerfile.dx-runtime`](./Dockerfile.dx-runtime).
+[`Dockerfile.dx-runtime`](./Dockerfile.dx-runtime) builds four variants as separate stages.
+**Only `rt` is published to GHCR.** Build the other three locally with
+`./docker_build.sh --variant=<variant>` (see [Build locally instead](#build-locally-instead)).
 
-| Variant | Contains | Size | Use when |
-|---|---|---|---|
-| `rt` | DX-RT runtime core only (`dxrtd`, `dxrt-cli`, `dx_engine`) | 2.41 GB | You are building your own app on top, or you only need the NPU service / CLI. Smallest base. |
-| `rt-app` | `rt` + **dx_app** (standalone Python/C++ inference apps) | 5.28 GB | Standalone inference — the usual choice for running models. |
-| `rt-stream` | `rt` + **dx_stream** (GStreamer pipeline plugins) | 4.37 GB | GStreamer video-analytics pipelines only, without dx_app. |
-| `rt-app-stream` | `rt` + dx_app + dx_stream (**= `latest`**) | 5.63 GB | You want everything, or you are not sure yet. |
+| Variant | Contains | Size | On GHCR | Use when |
+|---|---|---|---|---|
+| `rt` | DX-RT runtime core only (`dxrtd`, `dxrt-cli`, `dx_engine`) | 2.41 GB | Yes | You are building your own app on top, or you only need the NPU service / CLI. Smallest base. |
+| `rt-app` | `rt` + **dx_app** (standalone Python/C++ inference apps) | 5.28 GB | No | Standalone inference — the usual choice for running models. |
+| `rt-stream` | `rt` + **dx_stream** (GStreamer pipeline plugins) | 4.37 GB | No | GStreamer video-analytics pipelines only, without dx_app. |
+| `rt-app-stream` | `rt` + dx_app + dx_stream (the `docker_build.sh` default) | 5.63 GB | No | You want everything, or you are not sure yet. |
 
 Sizes are `docker images` values from a local `linux/amd64` Ubuntu 24.04 build on a
 containerd-backed image store. A classic overlay2 Docker reports the smaller unpacked size
@@ -66,14 +74,11 @@ host holding all four stores about 7.6 GB rather than the 17.7 GB the column sum
 ## Pull
 
 ```bash
-# Full runtime, newest release
-docker pull ghcr.io/deepx-ai/dx-runtime:rt-app-stream
-
-# Full runtime, pinned to one release (recommended for production and CI)
-docker pull ghcr.io/deepx-ai/dx-runtime:v<ver>-rt-app-stream
-
-# Minimal runtime core
+# Runtime core, newest release (`latest` is the same image)
 docker pull ghcr.io/deepx-ai/dx-runtime:rt
+
+# Runtime core, pinned to one release (recommended for production and CI)
+docker pull ghcr.io/deepx-ai/dx-runtime:v<ver>-rt
 
 # Compiler — amd64 only
 docker pull ghcr.io/deepx-ai/dx-compiler:latest
@@ -97,7 +102,7 @@ docker run --rm -it \
     --privileged --ipc=host --pid=host --network=host \
     -v /dev:/dev \
     --entrypoint bash \
-    ghcr.io/deepx-ai/dx-runtime:rt-app-stream
+    ghcr.io/deepx-ai/dx-runtime:rt
 ```
 
 Verify the NPU is visible from inside the container in one shot:
@@ -113,7 +118,7 @@ docker run --rm \
 Expected output starts with `DXRT v…` and lists `Device 0: M1`, its RT/PCIe driver and FW
 versions, and per-NPU clock/temperature. If instead no device is listed, the host NPU driver
 is not loaded — see
-[FAQ / Troubleshooting](../docs/source/05_FAQ_Troubleshooting_Guide.md).
+[FAQ / Troubleshooting](https://developer.deepx.ai/tech-docs/DX-AllSuite/FAQ_Troubleshooting_Guide/).
 
 ### The default entrypoint is `dxrtd`
 
@@ -174,12 +179,16 @@ docker run --rm -it \
     -e PYTHONUNBUFFERED=1 \
     -v "$PWD/workspace:/deepx/workspace" \
     --entrypoint bash \
-    ghcr.io/deepx-ai/dx-runtime:rt-app-stream
+    ghcr.io/deepx-ai/dx-runtime:rt
 ```
 
-Inside the container, `dx_app` lives at `/deepx/dx-runtime/dx_app` (prebuilt binaries under
-`bin/`), `dx_stream` at `/deepx/dx-runtime/dx_stream`, and the walkthrough scripts at
-`/deepx/getting-started/`.
+The same options apply to a locally built variant: replace the image with
+`dx-runtime:ubuntu-24.04` for the default `rt-app-stream` variant, or
+`dx-runtime:ubuntu-24.04-<variant>` for any other (see
+[Build locally instead](#build-locally-instead)). In the variants that include them, `dx_app`
+lives at `/deepx/dx-runtime/dx_app` (prebuilt binaries under `bin/`) and `dx_stream` at
+`/deepx/dx-runtime/dx_stream`. The walkthrough scripts are at `/deepx/getting-started/` in
+every variant.
 
 > **Python needs the venv.** `dx_engine` is installed in `/venv-dxnn`, not in the system
 > Python. An interactive shell activates it for you (the image appends
@@ -190,12 +199,14 @@ Inside the container, `dx_app` lives at `/deepx/dx-runtime/dx_app` (prebuilt bin
 > `ModuleNotFoundError: No module named 'dx_engine'`. Activate it explicitly in that case:
 > ```bash
 > docker run --rm --privileged --ipc=host --pid=host --network=host -v /dev:/dev \
->     --entrypoint bash ghcr.io/deepx-ai/dx-runtime:rt-app-stream \
+>     --entrypoint bash ghcr.io/deepx-ai/dx-runtime:rt \
 >     -c 'source /venv-dxnn/bin/activate && python -c "import dx_engine; print(dx_engine.__name__)"'
 > ```
 
 To fetch assets and run a first example, follow
-[Running Your First NPU Model](../docs/source/03_Running_Your_First_NPU_Model.md).
+[Running Your First NPU Model](https://developer.deepx.ai/tech-docs/DX-AllSuite/Running_Your_First_NPU_Model/).
+That walkthrough runs dx_app examples, so it needs a locally built `rt-app` or `rt-app-stream`
+image; the published `rt` image does not contain dx_app.
 
 ## Run `dx-compiler`
 
@@ -249,7 +260,7 @@ in the compose file).
 > ownership. Building locally (see below) avoids the mismatch entirely.
 
 For compiler usage itself, see
-[Setting Up Environment](../docs/source/02_Setting_Up_Environment.md).
+[Setting Up Environment](https://developer.deepx.ai/tech-docs/DX-AllSuite/Setting_Up_Environment/).
 
 ## Run `dx-modelzoo`
 
@@ -277,7 +288,8 @@ matching its CUDA version.
 
 ## Build locally instead
 
-If you cannot pull from GHCR, build the same images from this repository:
+Build from this repository when you cannot pull from GHCR, or when you need a `dx-runtime`
+variant that is not published (`rt-app`, `rt-stream`, `rt-app-stream`):
 
 ```bash
 # Full runtime (default variant) -> dx-runtime:ubuntu-24.04
@@ -312,8 +324,8 @@ docker/smoke_test.sh <image_ref> <component> [variant]
 #   component : runtime | compiler | modelzoo
 #   variant   : rt | rt-app | rt-stream | rt-app-stream   (runtime only, default rt-app-stream)
 
-docker pull ghcr.io/deepx-ai/dx-runtime:rt-app
-docker/smoke_test.sh ghcr.io/deepx-ai/dx-runtime:rt-app runtime rt-app
+docker pull ghcr.io/deepx-ai/dx-runtime:rt
+docker/smoke_test.sh ghcr.io/deepx-ai/dx-runtime:rt runtime rt
 ```
 
 Exit codes: `0` all checks passed, `1` a check failed or the image is not present locally,
@@ -321,7 +333,7 @@ Exit codes: `0` all checks passed, `1` a check failed or the image is not presen
 
 ## Related documentation
 
-- [Setting Up Environment](../docs/source/02_Setting_Up_Environment.md) — local and Docker installation
-- [Running Your First NPU Model](../docs/source/03_Running_Your_First_NPU_Model.md)
-- [Version Compatibility](../docs/source/04_Version_Compatibility.md) — SDK / driver / firmware matrix
-- [FAQ & Troubleshooting](../docs/source/05_FAQ_Troubleshooting_Guide.md) — X11 and environment conflicts
+- [Setting Up Environment](https://developer.deepx.ai/tech-docs/DX-AllSuite/Setting_Up_Environment/) — local and Docker installation
+- [Running Your First NPU Model](https://developer.deepx.ai/tech-docs/DX-AllSuite/Running_Your_First_NPU_Model/)
+- [Version Compatibility](https://developer.deepx.ai/tech-docs/DX-AllSuite/Version_Compatibility/) — SDK / driver / firmware matrix
+- [FAQ & Troubleshooting](https://developer.deepx.ai/tech-docs/DX-AllSuite/FAQ_Troubleshooting_Guide/) — X11 and environment conflicts

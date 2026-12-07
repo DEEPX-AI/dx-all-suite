@@ -91,7 +91,7 @@ STALE = {
 }
 
 CURRENT = {
-    "base.md": ["25 TOPS", "release.ver", "약 500개"],
+    "base.md": ["25 TOPS", "release.ver", "사전 컴파일 모델"],
     "dx_app.md": ["Run Inference", "Continuous", "DX-Runtime Build", "Sample Assets Setup",
                   "./run_demo.sh --help", "DX Compiler"],
     "dx_stream.md": ["12종 프리셋 데모", "Instance Segmentation", "`model-path`",
@@ -161,6 +161,8 @@ def test_nothing_points_users_at_workspace_agent_sessions():
     root = Path(__file__).resolve().parents[2]
     for rel in ("dx_agent_dev/templates/index.html", "dx_agent_dev/static/js/i18n.js",
                 "dx_agent_dev/static/js/tutorial.js", "docs/source/10_DX_Agent_Dev.md", "dx_agent_dev/README.md"):
+        if rel.startswith("docs/source/") and not (root / "docs/source").is_dir():
+            continue    # a release tree ships without the manual (read on developer.deepx.ai)
         assert "workspace/agent-sessions" not in (root / rel).read_text(encoding="utf-8"), rel
 
 

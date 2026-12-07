@@ -230,8 +230,9 @@ def _find_existing_doc_image() -> str:
                     continue
                 text = (suite_root / path).read_text(encoding="utf-8", errors="ignore")
                 doc_dir = path.rsplit("/", 1)[0] if "/" in path else ""
-                for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)", text):
-                    src = m.group(1).strip()
+                # Markdown images and HTML <img> (the READMEs use the latter)
+                for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)|<img\b[^>]*?\bsrc\s*=\s*[\"']([^\"']+)[\"']", text):
+                    src = (m.group(1) or m.group(2)).strip()
                     if re.match(r"^(https?:|data:|/)", src, re.I):
                         continue
                     parts = doc_dir.split("/") if doc_dir else []

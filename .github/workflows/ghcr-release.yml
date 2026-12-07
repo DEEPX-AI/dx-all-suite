@@ -13,7 +13,7 @@ on:
         default: ''
         type: string
       update_moving_tags:
-        description: 'Also move the floating tags (latest, rt, rt-app, rt-stream, rt-app-stream). Off by default for manual runs because source_ref can build any branch; tag pushes always move them.'
+        description: 'Also move the floating tags of what this run releases (latest, and for dx-runtime also rt). Off by default for manual runs because source_ref can build any branch; tag pushes always move them.'
         required: false
         default: false
         type: boolean
@@ -43,7 +43,6 @@ env:
   RUNNER_AMD64: ubuntu-24.04
   RUNNER_ARM64: ubuntu-24.04-arm
   UBUNTU_VERSION: '24.04'
-  RUNTIME_VARIANTS: 'rt rt-app rt-stream rt-app-stream'
 
 jobs:
   # Resolve versions and the job matrix exactly once, so the build and merge jobs
@@ -185,7 +184,7 @@ jobs:
           echo "source ref:  $SOURCE_REF"
           echo "source sha:  $SOURCE_SHA"
           echo "registry:    $REGISTRY"
-          echo "dx-runtime:  $RUNTIME_VERSION"
+          echo "dx-runtime:  $RUNTIME_VERSION (rt variant)"
           echo "dx-compiler: $COMPILER_VERSION"
           echo "dx-modelzoo: $MODELZOO_VERSION"
           echo "candidates:  $CANDIDATES (the gate may drop already-published ones)"
@@ -245,28 +244,47 @@ jobs:
               compiler) v="$COMPILER_VERSION" ;;
               modelzoo) v="$MODELZOO_VERSION" ;;
             esac
-            ref="$REGISTRY/dx-$c:$v"
+            # Probe the immutable tags this run would write. dx-runtime is released as the
+            # rt variant, which writes both <version>-rt and the bare version tag.
+            refs="$REGISTRY/dx-$c:$v"
+            if [ "$c" = runtime ]; then
+              refs="$REGISTRY/dx-runtime:$v-rt $refs"
+            fi
 
-            if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
-              if [ "$EXPLICIT" = true ]; then
-                echo "::error::$ref is already published. Bump the version, drop dx-$c from the components input, or re-run with allow_overwrite=true to republish."
-                rc=1
-              else
-                echo "  $ref already published -- skipping dx-$c"
+            published=""
+            probe_failed=false
+            for ref in $refs; do
+              if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
+                published="${published:+$published }$ref"
+                continue
               fi
+              case "$out" in
+                *"not found"* | *"NAME_UNKNOWN"* | *"MANIFEST_UNKNOWN"* | *"does not exist"*)
+                  echo "  $ref: not published"
+                  ;;
+                *)
+                  echo "::error::GHCR probe for $ref failed for a reason other than not-found: $out"
+                  probe_failed=true
+                  ;;
+              esac
+            done
+            if [ "$probe_failed" = true ]; then
+              rc=1
               continue
             fi
 
-            case "$out" in
-              *"not found"* | *"NAME_UNKNOWN"* | *"MANIFEST_UNKNOWN"* | *"does not exist"*)
-                echo "  $ref: not published"
-                kept="${kept:+$kept,}$c"
-                ;;
-              *)
-                echo "::error::GHCR probe for $ref failed for a reason other than not-found: $out"
+            # One published tag is enough to hold the component back: releasing the rest
+            # would overwrite it.
+            if [ -n "$published" ]; then
+              if [ "$EXPLICIT" = true ]; then
+                echo "::error::already published: $published. Bump the version, drop dx-$c from the components input, or re-run with allow_overwrite=true to republish."
                 rc=1
-                ;;
-            esac
+              else
+                echo "  already published: $published -- skipping dx-$c"
+              fi
+              continue
+            fi
+            kept="${kept:+$kept,}$c"
           done
           [ "$rc" -eq 0 ] || exit 1
 
@@ -310,16 +328,9 @@ jobs:
     # Empty when the gate dropped every candidate as already published.
     if: needs.prepare.outputs.components != ''
     runs-on: ${{ matrix.runner }}
-    # dx_stream builds OpenCV 4.2.0 + contrib from source at -j2 (install script uses
-    # nproc/2 on a 4-vCPU runner), and that stage runs twice per arch: rt-stream is
-    # FROM rt while rt-app-stream is FROM rt-app, so the two branches cannot share it.
-    #
-    # Measured, not estimated: on Ubuntu 24.04 dx_stream does NOT build OpenCV from
-    # source -- setup_opencv finds apt libopencv-dev 4.6.0, which satisfies its 4.2.0
-    # floor -- so all four variants took ~505s on a 20-core host. Even at 5x for a
-    # 4-vCPU runner that is well under an hour. The ceiling stays high because the
-    # GitHub job limit is 6h and headroom costs nothing, not because a 5h build is
-    # expected; do not cite this number as a reason to add build caching.
+    # The ceiling stays high because the GitHub job limit is 6h and headroom costs
+    # nothing, not because a 5h build is expected; do not cite this number as a reason
+    # to add build caching.
     timeout-minutes: 330
     strategy:
       fail-fast: false
@@ -379,17 +390,11 @@ jobs:
           # smoke_test.sh never pulls, so LOCAL_IMAGE must match what docker_build.sh
           # just tagged -- computing the suffix twice is how that silently breaks.
           refs() {
-            local variant="$1" suffix=""
-            # docker_build.sh appends '-<variant>' only for non-default variants.
-            # `case`, not an && chain: as the chain is not the last statement here it is
-            # safe today, but under set -e it becomes a silent early return the moment
-            # either following line moves.
-            case "$variant" in
-              "" | rt-app-stream) ;;
-              *) suffix="-$variant" ;;
-            esac
+            # docker_build.sh appends '-<variant>' to the tag of a non-default variant,
+            # and rt is one.
+            local suffix="${1:+-$1}"
             LOCAL_IMAGE="dx-${COMPONENT}:ubuntu-${UBUNTU_VERSION}${suffix}"
-            REMOTE_IMAGE="${REGISTRY}/dx-${COMPONENT}:${VERSION}${variant:+-$variant}-${ARCH}"
+            REMOTE_IMAGE="${REGISTRY}/dx-${COMPONENT}:${VERSION}${suffix}-${ARCH}"
           }
 
           publish() {
@@ -398,22 +403,12 @@ jobs:
           }
 
           if [ "$COMPONENT" = runtime ]; then
-            archive_flag=""
-            for variant in $RUNTIME_VARIANTS; do
-              refs "$variant"
-              ./docker_build.sh --target=dx-runtime \
-                  --ubuntu_version="$UBUNTU_VERSION" --variant="$variant" ${archive_flag}
-              # `git archive` is byte-deterministic for a fixed commit, so the tarballs
-              # the first pass produced are exactly what the other three variants need.
-              archive_flag="--skip-archive"
-              docker/smoke_test.sh "$LOCAL_IMAGE" runtime "$variant"
-              publish
-              # Peak store usage is close to the runner's 14GB. If a later variant ever
-              # dies on ENOSPC, this is the record of how much margin was left.
-              # `|| true`: pure instrumentation, and it is the last statement in the loop
-              # body -- a failing df would otherwise fail the step after a successful push.
-              { df -h /; docker system df; } || true
-            done
+            # Only the rt variant (DX-RT alone) is released.
+            refs rt
+            ./docker_build.sh --target=dx-runtime \
+                --ubuntu_version="$UBUNTU_VERSION" --variant=rt
+            docker/smoke_test.sh "$LOCAL_IMAGE" runtime rt
+            publish
           else
             refs ""
             ./docker_build.sh --target="dx-${COMPONENT}" --ubuntu_version="$UBUNTU_VERSION"
@@ -466,18 +461,12 @@ jobs:
           }
 
           if enabled runtime; then
-            for variant in $RUNTIME_VARIANTS; do
-              targets="${RUNTIME_VERSION}-${variant}"
-              if [ "$MOVING" = true ]; then targets="$targets $variant"; fi
-              # rt-app-stream is the default image, so it also owns the bare tags.
-              if [ "$variant" = rt-app-stream ]; then
-                targets="$targets $RUNTIME_VERSION"
-                if [ "$MOVING" = true ]; then targets="$targets latest"; fi
-              fi
-              merge "$REGISTRY/dx-runtime" \
-                    "${RUNTIME_VERSION}-${variant}-amd64 ${RUNTIME_VERSION}-${variant}-arm64" \
-                    "$targets"
-            done
+            # rt is the only released variant, so it also owns the bare tags.
+            targets="${RUNTIME_VERSION}-rt $RUNTIME_VERSION"
+            if [ "$MOVING" = true ]; then targets="$targets rt latest"; fi
+            merge "$REGISTRY/dx-runtime" \
+                  "${RUNTIME_VERSION}-rt-amd64 ${RUNTIME_VERSION}-rt-arm64" \
+                  "$targets"
           fi
 
           if enabled compiler; then
