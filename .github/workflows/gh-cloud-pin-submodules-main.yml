@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       submodule_names:
-        description: 'Comma-separated submodule paths (default: dx-runtime,dx-compiler,dx-modelzoo)'
+        description: 'Comma-separated submodule paths (default: dx-runtime,dx-compiler,dx-modelzoo,dx-k8s-device-plugin)'
         required: false
-        default: 'dx-runtime,dx-compiler,dx-modelzoo'
+        default: 'dx-runtime,dx-compiler,dx-modelzoo,dx-k8s-device-plugin'
         type: string
       branch:
         description: 'Branch to update submodule pointers on'
