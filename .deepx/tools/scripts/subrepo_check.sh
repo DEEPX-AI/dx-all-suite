@@ -18,7 +18,8 @@
 #
 #   $WORK/suite/.deepx  -> symlink to <real suite>/.deepx   (tools + fragments)
 #   $WORK/suite/<subrepo-path>  = a COPY of --repo-dir (committed HEAD via
-#                                 `git archive`, or the raw working tree)
+#                                 `git archive`, or the working tree's
+#                                 git-visible files)
 #
 # `dx-agent-gen check --repo $WORK/suite/<subrepo-path>` then resolves() its
 # --repo argument to a real (non-symlink) directory, and the parent-walk in
@@ -59,7 +60,9 @@
 #                     [--mode archive|worktree]  # archive (default) = committed HEAD via
 #                                                #   `git archive` (requires --repo-dir to be a
 #                                                #   git repo); worktree = working tree incl.
-#                                                #   uncommitted changes, .git excluded
+#                                                #   uncommitted changes, git-visible files
+#                                                #   only (tracked + untracked non-ignored;
+#                                                #   whole dir minus .git if not a git repo)
 #                     [--work DIR]               # scratch dir (default: fresh mktemp -d). A
 #                                                #   user-supplied --work dir is NEVER deleted
 #                                                #   by this script, regardless of --keep.
@@ -90,7 +93,7 @@ subrepo_check.sh --subrepo-path <dx-compiler|dx-runtime|dx-runtime/dx_app|dx-run
                   [--suite-dir DIR]           # existing suite checkout (skips clone)
                   [--suite-url URL]           # default: derived from --repo-dir's origin remote
                   [--suite-ref REF]           # default: current branch of --repo-dir
-                  [--mode archive|worktree]   # archive (default, committed HEAD) | worktree
+                  [--mode archive|worktree]   # archive (default, committed HEAD) | worktree (git-visible files)
                   [--work DIR] [--keep] [--strict-validator] [--print-suite-url] [--help|-h]
 
 Exit codes: 0 = clean; 1 = drift detected (or --strict-validator failure);
@@ -398,8 +401,23 @@ case "$MODE" in
     git -C "$REPO_DIR" archive --format=tar HEAD | tar -x -C "$NESTED"
     ;;
   worktree)
-    log "copying $REPO_DIR (working tree, .git excluded) -> $NESTED"
-    tar -C "$REPO_DIR" --exclude=.git -cf - . | tar -xf - -C "$NESTED"
+    if git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+      # Git-visible files only (tracked + untracked non-ignored), read from the
+      # working tree: venvs, build output and submodule contents stay behind
+      # (a dx-runtime checkout is ~18 GB otherwise). Paths deleted but not yet
+      # committed are dropped so tar never hits "Cannot stat"; --no-recursion
+      # turns a submodule gitlink into an empty dir, as `git archive` does.
+      log "copying $REPO_DIR (working tree, git-visible files only: tracked + untracked non-ignored) -> $NESTED"
+      git -C "$REPO_DIR" ls-files -z -co --exclude-standard \
+        | (cd "$REPO_DIR" && while IFS= read -r -d '' f; do
+             if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi
+           done) \
+        | tar -C "$REPO_DIR" --null --no-recursion -T - -cf - \
+        | tar -xf - -C "$NESTED"
+    else
+      log "copying $REPO_DIR (not a git repo: working tree, .git excluded) -> $NESTED"
+      tar -C "$REPO_DIR" --exclude=.git -cf - . | tar -xf - -C "$NESTED"
+    fi
     ;;
 esac
 

@@ -14,13 +14,18 @@ NON_TASK_DIRS = frozenset({"common"})
 
 
 def task_names(app_root: Path) -> list[str] | None:
-    """Sorted task directory names under src/python_example, or None if absent."""
+    """Sorted task directory names under src/python_example, or None if absent.
+
+    An empty directory is not a task: git never tracks one, so it can only be a local
+    leftover (an empty `utils/` once raised TASK_COUNT 29 -> 30 and blocked unrelated
+    commits on drift). Same rule as the documented `find ... ! -empty` command."""
     task_dir = app_root / TASK_DIR_REL
     if not task_dir.is_dir():
         return None
     return sorted(
         d.name for d in task_dir.iterdir()
         if d.is_dir() and d.name not in NON_TASK_DIRS and not d.name.startswith((".", "_"))
+        and any(d.iterdir())
     )
 
 

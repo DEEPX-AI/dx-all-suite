@@ -499,6 +499,7 @@ def _mk_repo(tmp_path: Path, *, registry: int | None, tasks: tuple[str, ...]) ->
             encoding="utf-8")
     for t in tasks:
         (repo / "src" / "python_example" / t).mkdir(parents=True)
+        ((repo / "src" / "python_example" / t) / "app.py").write_text("", encoding="utf-8")  # empty dirs are not tasks
     return repo
 
 
@@ -521,6 +522,7 @@ class TestTemplateContextCounts:
         (nested / "config").mkdir(parents=True)
         (nested / "config" / "model_registry.json").write_text("[{}, {}, {}, {}]", encoding="utf-8")
         (nested / "src" / "python_example" / "det").mkdir(parents=True)
+        ((nested / "src" / "python_example" / "det") / "app.py").write_text("", encoding="utf-8")  # empty dirs are not tasks
         content = Generator(repo)._generate_instructions()[repo / "CLAUDE.md"]
         assert content == "4 models across 1 AI tasks\n"
 
@@ -532,6 +534,7 @@ class TestTemplateContextCounts:
         (middle / "config").mkdir(parents=True)
         (middle / "config" / "model_registry.json").write_text("[{}, {}]", encoding="utf-8")
         (middle / "src" / "python_example" / "x").mkdir(parents=True)
+        ((middle / "src" / "python_example" / "x") / "app.py").write_text("", encoding="utf-8")  # empty dirs are not tasks
         content = Generator(repo)._generate_instructions()[repo / "CLAUDE.md"]
         assert content == "2 models across 1 AI tasks\n"
 
@@ -562,6 +565,7 @@ class TestTemplateContextCounts:
         (repo / "config" / "model_registry.json").write_text("[{}]", encoding="utf-8")
         for t in ("b", "a", "common"):
             (repo / "src" / "python_example" / t).mkdir(parents=True)
+            ((repo / "src" / "python_example" / t) / "app.py").write_text("", encoding="utf-8")  # empty dirs are not tasks
         content = Generator(repo)._generate_instructions()[repo / "CLAUDE.md"]
         assert content == "a, b\n"
 

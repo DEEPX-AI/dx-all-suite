@@ -192,7 +192,7 @@ bash .deepx/tools/scripts/subrepo_check.sh --subrepo-path <dx-compiler|dx-runtim
 | **General SWE** | `dx-swe-*` | 모든 SDK / docs / general coding | `dx-swe-tdd` |
 | **End-User (Agent-Driven Dev)** | `dx-agent-*` | dx-agent-dev를 통한 앱/파이프라인 빌드 | `dx-agent-tdd` |
 | **Harness Eng** | `dx-harness-*` | 내부 `.deepx/`, `tests/`, `tools/` 유지보수 | `dx-harness-validate` |
-| **Internal Business** | `dx-internal-*` | 하네스를 *사용하는* 내부 업무 (model/agent 성능 eval, 봇 PR 리뷰 처리) | `dx-internal-model-eval`, `dx-internal-pr-review-apply` |
+| **Internal Business** | `dx-internal-*` | 하네스를 *사용하는* 내부 업무 (model/agent 성능 eval, 봇 PR 리뷰 처리, mirror → GHES sync) | `dx-internal-model-eval`, `dx-internal-pr-review-apply`, `dx-internal-ghes-sync` |
 | **Meta** | `dx-skill-router` | 모든 tier에서 사용 (universal pre-flight) | — |
 
 `dx-agent-*` skill은 대응하는 `dx-swe-*` skill을 참조하고 DEEPX 고유 콘텐츠
@@ -241,7 +241,7 @@ sub-repo gate가 존재하는 이유는 sub-repo 혼자서는 자신의
 
 ---
 
-## 8. 공유 Fragments (22 EN + 22 KO)
+## 8. 공유 Fragments (24 EN + 24 KO)
 
 Fragment는 5개의 모든 repo의 명령어 파일에 주입되는 재사용 가능한 rule block입니다.
 Fragment를 한 번 수정하면 `bash .deepx/tools/scripts/run_all.sh generate`를 통해
@@ -266,7 +266,9 @@ Fragment를 한 번 수정하면 `bash .deepx/tools/scripts/run_all.sh generate`
 | `recommended-model` | Claude Sonnet/Opus 4.6+ notice |
 | `git-operations-user-handles` | git PR / merge에 대해 묻지 말 것 |
 | `git-safety-superpowers` | docs/superpowers/ commit 금지 |
+| `ghes-sync-workflow` | mirror는 PR까지만, merge 금지 — GHES에서 리뷰·CI·merge (ghes-sync.sh, internal checkout) |
 | `plan-output` | 저장 후 chat에 전체 plan 출력 |
+| `local-mcp-server` | 권고: tool 목록으로 로컬 `dx-agent` MCP 서버 연결을 확인하고, 연결되면 그 tool을 우선 사용, 요청 없이 설치 금지 (suite 템플릿, sub-repo는 후속) |
 | `self-contained-portable` | 생성된 산출물은 suite 밖으로 복사해도 실행되어야 함 |
 | `ultralytics-deepx-export` | Ultralytics YOLO `.pt` → DeepX(`format=deepx`) 라우팅 |
 | `harness-bootstrap` | 단독 sub-repo checkout: `.deepx/` 수정 전 suite harness 확보, 불가 시 STOP |

@@ -70,6 +70,7 @@ Skill은 명명 규칙에 따라 세 계층으로 구성됩니다:
 |-------|------|
 | `dx-internal-model-eval` | e2e harness로 coding-agent / model / thinking 모드 비교 |
 | `dx-internal-pr-review-apply` | GHES PR의 봇 코드리뷰 처리: thread별 검증+결정, commit 1개, reply, reviewer 재요청 |
+| `dx-internal-ghes-sync` | `ghes-sync.sh`로 mirror → GHES sync (mirror는 PR까지만, merge는 GHES), merge 후 reset, 잘못된 mirror merge 복구 |
 
 #### Meta
 

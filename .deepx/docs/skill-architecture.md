@@ -71,6 +71,7 @@ Skills are organized into three tiers by naming convention:
 |-------|---------|
 | `dx-internal-model-eval` | Coding-agent / model / thinking-mode comparison via the e2e harness |
 | `dx-internal-pr-review-apply` | Act on a bot's code review of a GHES PR: per-thread verify + decide, one commit, replies, re-request reviewer |
+| `dx-internal-ghes-sync` | Mirror → GHES sync via `ghes-sync.sh` (PR only on the mirror, merge on GHES), after-merge reset, accidental-merge recovery |
 
 #### Meta
 
