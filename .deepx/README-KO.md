@@ -267,6 +267,7 @@ Fragment를 한 번 수정하면 `bash .deepx/tools/scripts/run_all.sh generate`
 | `git-operations-user-handles` | git PR / merge에 대해 묻지 말 것 |
 | `git-safety-superpowers` | docs/superpowers/ commit 금지 |
 | `plan-output` | 저장 후 chat에 전체 plan 출력 |
+| `local-mcp-server` | 권고: tool 목록으로 로컬 `dx-agent` MCP 서버 연결을 확인하고, 연결되면 그 tool을 우선 사용, 요청 없이 설치 금지 (suite 템플릿, sub-repo는 후속) |
 | `self-contained-portable` | 생성된 산출물은 suite 밖으로 복사해도 실행되어야 함 |
 | `ultralytics-deepx-export` | Ultralytics YOLO `.pt` → DeepX(`format=deepx`) 라우팅 |
 | `harness-bootstrap` | 단독 sub-repo checkout: `.deepx/` 수정 전 suite harness 확보, 불가 시 STOP |

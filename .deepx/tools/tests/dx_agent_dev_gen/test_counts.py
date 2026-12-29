@@ -57,19 +57,36 @@ class TestModelCount:
         assert model_count(tmp_path) is None
 
 
+def _task(base, name):
+    (base / name).mkdir(parents=True)
+    (base / name / "app.py").write_text("", encoding="utf-8")
+
+
 class TestTaskNames:
     def test_filters_common_and_hidden_dirs(self, tmp_path):
         base = tmp_path / "src" / "python_example"
         for name in ("object_detection", "classification", "common", "__pycache__", ".hidden"):
-            (base / name).mkdir(parents=True)
+            _task(base, name)
         assert task_names(tmp_path) == ["classification", "object_detection"]
 
     def test_ignores_files_not_dirs(self, tmp_path):
         base = tmp_path / "src" / "python_example"
-        base.mkdir(parents=True)
-        (base / "real_task").mkdir()
+        _task(base, "real_task")
         (base / "README.md").write_text("x", encoding="utf-8")
         assert task_names(tmp_path) == ["real_task"]
+
+    def test_empty_dir_is_not_a_task(self, tmp_path):
+        # A leftover empty dir (git never tracks one) once raised TASK_COUNT 29 -> 30.
+        base = tmp_path / "src" / "python_example"
+        _task(base, "object_detection")
+        (base / "utils").mkdir()
+        assert task_names(tmp_path) == ["object_detection"]
+
+    def test_file_in_a_subdir_makes_a_task(self, tmp_path):
+        base = tmp_path / "src" / "python_example"
+        (base / "depth_estimation" / "fastdepth").mkdir(parents=True)
+        (base / "depth_estimation" / "fastdepth" / "fastdepth_sync.py").write_text("", encoding="utf-8")
+        assert task_names(tmp_path) == ["depth_estimation"]
 
     def test_missing_task_dir_is_none(self, tmp_path):
         assert task_names(tmp_path) is None

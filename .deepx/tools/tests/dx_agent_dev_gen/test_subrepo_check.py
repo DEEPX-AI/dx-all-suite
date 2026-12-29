@@ -252,6 +252,78 @@ class TestWorktreeModeSeesUncommittedChanges:
         assert "CHANGED: CLAUDE.md" in result_worktree.stdout, combined(result_worktree)
 
 
+class TestWorktreeModeCopiesOnlyGitVisibleFiles:
+    """--mode worktree copies tracked + untracked-not-ignored files only.
+
+    Copying the whole directory dragged in venvs and submodule trees (~18 GB on
+    a dx-runtime checkout), timing out the ambient-repo test and filling /tmp.
+    """
+
+    def _run_worktree(self, tmp_path: Path, repo: Path) -> subprocess.CompletedProcess:
+        return run_script(
+            "--suite-dir",
+            str(SUITE_ROOT),
+            "--repo-dir",
+            str(repo),
+            "--subrepo-path",
+            "dx-compiler",
+            "--mode",
+            "worktree",
+            "--work",
+            str(tmp_path / "work"),
+        )
+
+    def _nested(self, tmp_path: Path) -> Path:
+        return tmp_path / "work" / "suite" / "dx-compiler"
+
+    def test_ignored_dir_is_not_copied(self, tmp_path):
+        repo = _make_isolated_repo(tmp_path, "dx-compiler-ignored", SUITE_ROOT / "dx-compiler")
+        (repo / ".gitignore").write_text("venv-big/\n", encoding="utf-8")
+        _git("add", ".gitignore", cwd=repo)
+        _git("commit", "-q", "-m", "ignore venv-big", cwd=repo)
+        (repo / "venv-big").mkdir()
+        (repo / "venv-big" / "blob.bin").write_bytes(b"\0" * 1024)
+
+        result = self._run_worktree(tmp_path, repo)
+        assert result.returncode == 0, combined(result)
+        assert not (self._nested(tmp_path) / "venv-big").exists(), combined(result)
+
+    def test_submodule_contents_are_not_copied(self, tmp_path):
+        repo = _make_isolated_repo(tmp_path, "dx-compiler-gitlink", SUITE_ROOT / "dx-compiler")
+        inner = repo / "inner"
+        inner.mkdir()
+        _git("init", "-q", cwd=inner)
+        _git("config", "user.email", "test@example.com", cwd=inner)
+        _git("config", "user.name", "Test", cwd=inner)
+        (inner / "inner.txt").write_text("inner\n", encoding="utf-8")
+        _git("add", "inner.txt", cwd=inner)
+        _git("commit", "-q", "-m", "inner", cwd=inner)
+        _git("add", "inner", cwd=repo)  # recorded as a gitlink (mode 160000)
+        _git("commit", "-q", "-m", "gitlink", cwd=repo)
+
+        result = self._run_worktree(tmp_path, repo)
+        assert result.returncode == 0, combined(result)
+        assert not (self._nested(tmp_path) / "inner" / "inner.txt").exists(), combined(result)
+
+    def test_uncommitted_deletion_is_tolerated(self, tmp_path):
+        repo = _make_isolated_repo(tmp_path, "dx-compiler-deleted", SUITE_ROOT / "dx-compiler")
+        (repo / "extra.txt").write_text("extra\n", encoding="utf-8")
+        _git("add", "extra.txt", cwd=repo)
+        _git("commit", "-q", "-m", "extra", cwd=repo)
+        (repo / "extra.txt").unlink()  # deleted, not committed: still in `ls-files -c`
+
+        result = self._run_worktree(tmp_path, repo)
+        assert result.returncode == 0, combined(result)
+
+    def test_non_git_dir_still_copies(self, tmp_path):
+        repo = _make_isolated_repo(tmp_path, "dx-compiler-plain", SUITE_ROOT / "dx-compiler")
+        shutil.rmtree(repo / ".git")
+
+        result = self._run_worktree(tmp_path, repo)
+        assert result.returncode == 0, combined(result)
+        assert (self._nested(tmp_path) / "CLAUDE.md").is_file(), combined(result)
+
+
 def _build_fake_bare_suite(tmp_path: Path) -> Path:
     """Build a minimal fake suite (.deepx/tools/src + .deepx/templates copied
     from the real suite) on branch "main", plus a "feat-x" branch, then clone

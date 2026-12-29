@@ -266,6 +266,7 @@ repos. Editing a fragment once propagates the change everywhere via
 | `git-operations-user-handles` | Don't ask about git PRs / merges |
 | `git-safety-superpowers` | docs/superpowers/ commit ban |
 | `plan-output` | Print full plan in chat after saving |
+| `local-mcp-server` | Advisory: detect the local `dx-agent` MCP server from the tool list, prefer its tools when connected, never install it unasked (suite templates; sub-repos follow) |
 | `self-contained-portable` | Generated outputs must run when copied outside the suite |
 | `ultralytics-deepx-export` | Ultralytics YOLO `.pt` → DeepX (`format=deepx`) routing |
 | `harness-bootstrap` | Standalone sub-repo: acquire the suite harness before editing `.deepx/`, STOP if unavailable |

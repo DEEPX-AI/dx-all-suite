@@ -11,7 +11,7 @@ sub-project 의 모델 수, 예제 수, element/플러그인 수는 **이 파일
 | 무엇 | 정의된 위치 | 세는 법 (경로는 suite 루트 기준 — dx-runtime checkout 안에서는 `dx-runtime/` 접두사를 뺀다) |
 |---|---|---|
 | dx_app — 모델 | `dx-runtime/dx_app/config/model_registry.json` | `jq 'length' dx-runtime/dx_app/config/model_registry.json` (registry 행) · `jq -r '.[].dxnn_file' dx-runtime/dx_app/config/model_registry.json \| sort -u \| wc -l` (published 모델 — 여러 행이 같은 `.dxnn` 을 공유하면 한 모델) |
-| dx_app — AI task | `dx-runtime/dx_app/src/python_example/` | `ls -d dx-runtime/dx_app/src/python_example/*/ \| grep -v '/common/$' \| wc -l` |
+| dx_app — AI task | `dx-runtime/dx_app/src/python_example/` | `find dx-runtime/dx_app/src/python_example -mindepth 1 -maxdepth 1 -type d ! -name common ! -empty \| wc -l` |
 | dx_app — 특정 task 의 예제 | `dx-runtime/dx_app/src/python_example/<task>/<family>/<variant>/` | `find dx-runtime/dx_app/src/python_example/<task> -mindepth 2 -maxdepth 2 -type d \| wc -l` |
 | dx_app — task별 모델 | 같은 registry | `jq -r '.[].add_model_task' dx-runtime/dx_app/config/model_registry.json \| sort \| uniq -c` |
 | dx_stream — 모델 | `dx-runtime/dx_stream/model_list.json` | `jq '.models \| length' dx-runtime/dx_stream/model_list.json` |
